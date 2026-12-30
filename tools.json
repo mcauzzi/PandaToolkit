@@ -12,7 +12,7 @@
   {
     "slug": "sushi",
     "name": "Sushi fatto in casa",
-    "description": "Pianificatore per sushi in casa: pezzi per persona, mix di hosomaki, uramaki, nigiri e temaki, riso crudo e acqua, sushi-zu, lista della spesa con nori e pesce abbattuto, e programma fino a tavola.",
+    "description": "Pianificatore per sushi in casa: pezzi per persona o tazze di riso, mix di hosomaki, uramaki, nigiri e temaki, riso crudo e acqua, sushi-zu, lista della spesa con nori e pesce abbattuto, e programma fino a tavola.",
     "tags": [
       "cucina",
       "giappone"
@@ -52,5 +52,26 @@
       "homelab"
     ],
     "emoji": "📡"
+  },
+  {
+    "slug": "percezione-termica",
+    "name": "Percezione termica",
+    "description": "Simulatore di comfort termico: aria, umidità, vento, sole, vestiti, attività e acqua, con pelle, nucleo, flussi di calore e sensazione nel tempo, e sequenze pronte come doccia, sauna e corsa.",
+    "tags": [
+      "casa",
+      "comfort",
+      "simulatore"
+    ],
+    "emoji": "🌡️"
+  },
+  {
+    "slug": "ricette",
+    "name": "Ricette",
+    "description": "Carbonara, amatriciana, gricia, onigiri, bun da hamburger, pandoro e cioccolata calda: dosi che si ricalcolano sulle porzioni, passi da spuntare e timer.",
+    "tags": [
+      "cucina",
+      "ricette"
+    ],
+    "emoji": "🍳"
   }
 ]

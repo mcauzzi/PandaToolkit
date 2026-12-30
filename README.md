@@ -34,6 +34,10 @@ assets/panda.js   stato salvato nel browser e link di condivisione
    ```
 3. Push. Il deploy parte da solo.
 
+## Aggiungere una ricetta
+
+Basta una voce in `ricette/ricette.js`: il formato è spiegato in cima al file. Le quantità nei passi si scrivono come `{id}` dell'ingrediente, così si ricalcolano con le porzioni. Poi aggiungi il nome nella descrizione di `ricette` in `tools.json`, così la ricerca della home la trova.
+
 ## Provarlo in locale
 
 La home usa `fetch`, quindi serve un server:

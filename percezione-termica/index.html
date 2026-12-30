@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Percezione termica · PandaToolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌡️</text></svg>">
+<link rel="stylesheet" href="../assets/panda.css">
+<script src="../assets/panda.js"></script>
+<style>
+/* Layout: figura e sensazione in alto, grafico, poi comandi e flussi in due colonne (una su telefono).
+   Colori, font e controlli comuni stanno in ../assets/panda.css; qui solo caldo/freddo, che sono dati */
+:root{color-scheme:light dark;--hot:#c63d17;--cold:#1f64ad;--edge:#231815}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hot:#ff8a5f;--cold:#7db8f2;--edge:#e6ebe3}}
+:root[data-theme="dark"]{--hot:#ff8a5f;--cold:#7db8f2;--edge:#e6ebe3}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .btn{align-self:auto}
+#stage{color:var(--fg)}
+#stage .btn{border-style:solid;border-color:currentColor;color:inherit}
+#stage .inp{background:transparent;border-color:currentColor}
+#stage select option{background:var(--surface);color:var(--fg)}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:center}
+#body{display:block;width:100%;height:clamp(300px,46vh,430px)}
+#skin{filter:drop-shadow(0 0 1px var(--edge)) drop-shadow(0 0 1px var(--edge))}
+#feel{font-family:var(--f-display);font-weight:800;line-height:1.05;font-size:clamp(34px,7vw,64px)}
+#why{min-height:4.5em;margin:8px 0 14px;max-width:46ch;font-weight:500}
+.temps{display:flex;flex-wrap:wrap;gap:6px 26px;margin-bottom:14px}
+.temps b{display:block;font:600 24px/1.2 var(--f-num);font-variant-numeric:tabular-nums}
+@media(max-width:560px){.duo{grid-template-columns:minmax(0,.62fr) minmax(0,1fr);gap:10px}#body{height:330px}#why{font-size:14px;min-height:7.5em}.temps b{font-size:19px}}
+#chart{display:block;width:100%;height:300px}
+#chart text{font-size:12px;font-family:var(--f-body);fill:var(--muted)}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.split{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:5px 0}
+.ctl output{font-family:var(--f-num);font-size:13px}
+.ctl input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--accent)}
+.flow{padding:7px 0}
+.flow p{display:flex;justify-content:space-between;margin:0}
+.flow b{font:600 13px var(--f-num)}
+.bar{position:relative;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--fg) 0 calc(50% + 1px),transparent 0)}
+.bar i{position:absolute;top:1px;height:12px}
+.ends{display:flex;justify-content:space-between;font-size:13px;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← PandaToolkit</a>
+  <header>
+    <h1>Percezione termica</h1>
+    <p>Aria, umidità, vento, sole, vestiti, attività e acqua: come cambiano pelle, nucleo e sensazione nel tempo, e dove va il calore.</p>
+  </header>
+
+  <section class="card" id="stage">
+    <div class="duo">
+<svg id="body" viewBox="0 0 200 400" role="img" aria-label="Figura umana colorata in base alla temperatura della pelle">
+<g id="skin" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<circle cx="100" cy="42" r="27" fill="currentColor"/><path stroke="currentColor" stroke-width="20" d="M100 60V90"/>
+<path stroke="currentColor" fill="currentColor" stroke-width="22" d="M70 100Q100 90 130 100L122 160L126 208H74L78 160Z"/>
+<path stroke="currentColor" stroke-width="19" d="M66 104Q46 145 44 206M134 104Q154 145 156 206"/>
+<path stroke="currentColor" stroke-width="27" d="M84 210L80 368M116 210L120 368"/><path stroke="currentColor" stroke-width="17" d="M78 377H66M122 377H134"/></g>
+<g id="cloth" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#3b4a5a" opacity="0"><path fill="#3b4a5a" stroke-width="28" d="M70 102Q100 94 130 102L122 160L126 208H74L78 160Z"/><path stroke-width="25" d="M66 106Q48 145 46 184M134 106Q152 145 154 184"/><path stroke-width="33" d="M84 214L80 352M116 214L120 352"/></g>
+<ellipse id="core" cx="100" cy="146" rx="21" ry="42"/><circle id="brain" cx="100" cy="38" r="14"/>
+<g id="drops" fill="#2f7fc4"></g><path id="sea" fill="#2f7fc4" opacity="0"/></svg>
+      <div>
+        <div id="feel">Neutro</div>
+        <p id="why"></p>
+        <div class="temps"><span>Pelle<b id="tsk"></b></span><span>Nucleo<b id="tcr"></b></span><span>Bilancio<b id="net"></b></span></div>
+        <div class="row">
+          <button class="btn" type="button" id="play">Pausa</button><button class="btn" type="button" id="jump">+10 min</button><button class="btn" type="button" id="reset">Azzera</button>
+          <div class="inp"><select id="speed" aria-label="Velocità"><option value="1">Tempo reale</option><option value="20" selected>20× più veloce</option><option value="60">60× più veloce</option></select></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Prova una sequenza</h2>
+    <div class="chips" id="stories"></div>
+    <svg id="chart" role="img" aria-label="Andamento nel tempo di pelle, nucleo e sensazione"></svg>
+    <p class="hint">La fascia colorata in basso è la sensazione. Le linee verticali sono i cambi di ambiente. Se cambi un cursore il corpo conserva il calore che aveva: è questo che crea gli effetti strani.</p>
+  </section>
+
+  <div class="split">
+    <section class="card">
+      <h2>Ambiente e corpo</h2>
+      <div class="chips" id="envs"></div>
+      <div id="ctls"></div>
+      <div class="fields">
+        <div class="field"><label for="water">Acqua</label><div class="inp"><select id="water"><option value="0">Nessuna</option><option value="1">Sotto la doccia</option><option value="2">Immerso</option></select></div></div>
+        <div class="field"><label for="kg">Peso</label><div class="inp"><input type="number" id="kg" min="40" max="160"><span>kg</span></div></div>
+        <div class="field"><label for="cm">Altezza</label><div class="inp"><input type="number" id="cm" min="140" max="210"><span>cm</span></div></div>
+      </div>
+      <div class="row"><button class="btn" type="button" id="dry">Asciugati</button><button class="btn" type="button" id="wet">Bagna la pelle</button></div>
+    </section>
+    <section class="card">
+      <h2>Dove va il calore</h2>
+      <p class="ends"><span style="color:var(--cold)">Ti raffredda</span><span style="color:var(--hot)">Ti scalda</span></p>
+      <div id="flows"></div>
+      <h2>Come reagisce il corpo</h2>
+      <div id="react"></div>
+    </section>
+  </div>
+
+  <footer>Versione semplificata del modello a due nodi di Gagge: un nucleo e una pelle che scambiano calore tramite il sangue. Le temperature sono plausibili per un adulto medio, ma i coefficienti di doccia e immersione sono stimati. La sensazione combina temperatura della pelle, sua velocità di variazione e calore interno con pesi scelti a mano: leggila come tendenza, non come misura. Non considera mani e piedi separati, acclimatamento, età o farmaci, e non dice se una condizione è sicura per te.</footer>
+</div>
+<script>
+const psat=t=>.6108*Math.exp(17.27*t/(t+237.3)),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const fresh=()=>({tsk:33.7,tcr:36.8,film:0,rate:0,t:0});
+// Un passo di dt secondi. Flussi in W/m2, positivi se il corpo perde calore.
+function step(s,e,dt){
+  const A=.007184*e.kg**.425*e.cm**.725,M=e.met*58.2,fw=[0,.5,.9][e.water],clo=e.water?0:e.clo;
+  const pa=e.rh/100*psat(e.ta),tr=e.ta+e.sun,hr=4.7,hc=Math.max(3,8.6*e.v**.53,e.met>.85?5.66*(e.met-.85)**.39:0);
+  const fcl=1+.15*clo,rcl=.155*clo,top=(hr*tr+hc*e.ta)/(hr+hc);
+  const dry=(s.tsk-top)/(1/(fcl*(hr+hc))+rcl),tcl=s.tsk-dry*rcl;
+  const conv=(1-fw)*fcl*hc*(tcl-e.ta),rad=(1-fw)*fcl*hr*(tcl-tr),wat=fw*150*(s.tsk-e.tw);
+  const res=.0173*M*(5.87-pa)+.0014*M*(34-e.ta);
+  const ws=Math.max(0,s.tsk-33.7),cs=Math.max(0,33.7-s.tsk),wc=Math.max(0,s.tcr-36.8),cc=Math.max(0,36.8-s.tcr);
+  const bf=clamp((6.3+120*wc)/(1+.5*cs),.5,90),al=.0418+.745/(bf+.585);
+  const wb=Math.max(0,al*s.tsk+(1-al)*s.tcr-(al*33.7+(1-al)*36.8));
+  const sw=Math.min(500,170*wb*Math.exp(ws/10.7)),emax=(psat(s.tsk)-pa)/(1/(16.5*fcl*hc)+rcl/(16.5*.45));
+  if(e.water)s.film=60;
+  const w=emax<=0||s.film>0?1:clamp(.06+.94*.68*sw/emax,.06,1),evap=(1-fw)*w*emax;
+  if(!e.water)s.film=clamp(s.film+(s.film>0?sw:0)*dt/3600-Math.max(0,evap)/.68*dt/3600,0,60);
+  const shiv=Math.min(200,19.4*cs*cc),k=(s.tcr-s.tsk)*(5.28+1.163*bf);
+  const dsk=(k-conv-rad-wat-evap)*A/(.97*al*e.kg)/3600,dcr=(M+shiv-res-k)*A/(.97*(1-al)*e.kg)/3600;
+  s.tsk+=dsk*dt;s.tcr+=dcr*dt;s.t+=dt;
+  s.rate+=(dsk*3600-s.rate)*Math.min(1,dt/20);
+  const d=s.tsk-33.7,core=s.tcr-36.8,r=s.rate;
+  const x=(d>0?.6:.2)*d+(core>0?1.1:1.5)*core+(r<0?.025:.015)*r;
+  Object.assign(s,{feel:3*Math.tanh(x),A,M,conv,rad,wat,res,evap,shiv,sw,bf,w,emax,pa,net:M+shiv-res-conv-rad-wat-evap});
+  return s}
+const N={ta:24,rh:50,v:.1,sun:0,clo:.6,met:1.1,water:0,tw:38};
+const ENV={'Casa':{},'Doccia calda':{ta:25,rh:85,clo:0,met:1.3,water:1,tw:40},'Bagno umido':{ta:27,rh:90,clo:0,met:1.3},'Afa':{ta:34,rh:60,clo:.4,met:1.3,sun:8,v:.5},'Aria condizionata':{ta:21,rh:45,v:.3,clo:.4},'Sauna':{ta:85,rh:10,clo:0,met:1},'Acqua fredda':{ta:18,water:2,tw:15,clo:0,met:1.3},'Inverno fuori':{ta:2,rh:80,v:2,clo:1.5,met:1.6},'Corsa':{ta:5,rh:70,v:3,clo:.7,met:8},'Letto':{ta:19,rh:50,clo:2.5,met:.8}};
+const STORY={'Doccia, poi asciugamano':[['Casa',5],['Doccia calda',10],['Bagno umido',10,{film:4}]],'Doccia, poi bagnato in casa':[['Casa',5],['Doccia calda',10],['Casa',8,{clo:0,v:.3}]],'Sauna e tuffo':[['Casa',5],['Sauna',10],['Acqua fredda',2],['Casa',8,{film:4}]],'Afa e ufficio':[['Casa',5],['Afa',30],['Aria condizionata',10]],'Corsa e stop':[['Casa',5],['Corsa',25],['Corsa',12,{met:1.3}]]};
+{
+const $=i=>document.getElementById(i),f=(x,n=1)=>x.toLocaleString('it-IT',{minimumFractionDigits:n,maximumFractionDigits:n});
+const C=[['ta','Aria',-10,95,1,v=>f(v,0)+' °C'],['rh','Umidità',5,100,1,v=>f(v,0)+'%'],['v','Vento',0,10,.1,v=>f(v)+' m/s'],['sun','Sole o pareti calde',-10,30,1,v=>(v>0?'+':'')+f(v,0)+' °C'],['clo','Vestiti',0,2.5,.1,v=>f(v)+' clo, '+(v<.1?'nudo':v<.5?'estivo':v<.9?'leggero':v<1.4?'invernale':'molto coperto')],['met','Attività',.8,10,.1,v=>f(v)+' met, '+(v<1?'sdraiato':v<1.3?'seduto':v<2?'in piedi':v<4?'camminata':v<7?'sforzo':'corsa')],['tw','Temperatura acqua',10,43,1,v=>f(v,0)+' °C']];
+const DEF={...N,kg:70,cm:175},KEY='percezione-termica-v1';
+// un link condiviso può portare numeri fuori scala: si riportano nei limiti dei cursori
+const LIM={water:[0,2],kg:[40,160],cm:[140,210]};for(const [k,,a,b] of C)LIM[k]=[a,b];
+const safe=o=>Object.fromEntries(Object.keys(DEF).map(k=>[k,clamp(Number.isFinite(+o[k])?+o[k]:DEF[k],...LIM[k])]));
+let e=safe(Panda.load(KEY,DEF));e.water=Math.round(e.water);
+const save=()=>Panda.save(KEY,safe(e));Panda.share(()=>safe(e),DEF,KEY);
+let s=fresh(),H=[],marks=[],on=true,out='',last=0,acc=0,env='';
+$('ctls').innerHTML=C.map(([k,n,a,b,st])=>`<div class="ctl"><label for="${k}">${n}</label><output id="${k}O"></output><input type="range" id="${k}" min="${a}" max="${b}" step="${st}"></div>`).join('');
+const chips=(id,o)=>$(id).innerHTML=Object.keys(o).map(k=>`<button type="button" class="chip" data-k="${k}">${k}</button>`).join('');
+chips('envs',ENV);chips('stories',STORY);
+const sync=()=>{for(const [k,,,,,g] of C){$(k).value=e[k];$(k+'O').textContent=g(e[k])}$('water').value=e.water;$('kg').value=e.kg;$('cm').value=e.cm;$('tw').disabled=!e.water;for(const b of $('envs').children)b.setAttribute('aria-pressed',b.dataset.k===env)};
+const setEnv=(k,x={})=>{e={...N,...ENV[k],...x,kg:e.kg,cm:e.cm};env=k;marks.push([s.t,x.met?'Stop':k])};
+const run=sec=>{for(let i=0;i<sec&&!out;i++){step(s,e,1);if(s.t%10===0)H.push([s.t,s.tsk,s.tcr,s.feel]);
+  if(s.tcr>39.8||s.tcr<35)out=s.tcr>39.8?'Il nucleo supera 39,8 °C: qui si rischia il colpo di calore e il modello non è più affidabile. Premi Azzera.':'Il nucleo scende sotto 35 °C: è ipotermia e il modello non è più affidabile. Premi Azzera.'}
+  if(H.length>720)H=H.slice(-720)};
+const clear=()=>{s=fresh();H=[];marks=[];out='';acc=0};
+const story=k=>{clear();for(const [n,m,x] of STORY[k]){setEnv(n,x);if(x?.film)s.film=x.film;run(m*60)}for(const b of $('stories').children)b.setAttribute('aria-pressed',b.dataset.k===k);sync();draw()};
+const mix=(a,b,t)=>'rgb('+a.map((x,i)=>Math.round(x+(b[i]-x)*t))+')';
+// neutro, freddo, caldo: in tema scuro il riquadro resta scuro, come il resto del sito
+const osDark=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':osDark.matches};
+const PAL={light:[[241,228,204],[126,178,230],[247,134,92]],dark:[[24,28,24],[20,58,98],[122,46,22]]};
+const tint=v=>{const [n,c,h]=PAL[isDark()?'dark':'light'];return mix(n,v<0?c:h,Math.min(1,Math.abs(v)/2.6))};
+osDark.addEventListener('change',()=>draw());
+const word=v=>v<-2.5?'Molto freddo':v<-1.5?'Freddo':v<-.5?'Fresco':v<=.5?'Neutro':v<=1.5?'Tiepido':v<=2.5?'Caldo':'Molto caldo';
+function why(){
+  if(out)return out;
+  const hot=s.tcr>37.05,r=s.rate/60;
+  if(e.water)return e.tw>s.tsk?`L'acqua è più calda della pelle: il calore entra invece di uscire.`:s.wat>150?`L'acqua porta via calore molto più in fretta dell'aria, e i vasi della pelle si chiudono per difendere il nucleo.`:`Acqua e pelle sono quasi alla stessa temperatura, quindi scambi poco calore.`;
+  if(r<-.15&&s.tsk>32)return `La pelle si raffredda di ${f(-r)} °C al minuto${s.film>0?' perché l\'acqua evapora':''}: senti la variazione${hot?', anche se dentro sei ancora caldo':''}.`;
+  if(s.emax<=0)return `L'aria contiene più vapore della tua pelle: il sudore non evapora e la condensa ti scalda.`;
+  if(s.w>.9&&s.film<=0)return `Il sudore non evapora abbastanza in fretta: la pelle è zuppa e ti raffreddi poco.`;
+  if(s.film>0&&s.feel>.5)return `Sei bagnato, ma con questa umidità evapora poco: ti resta addosso il calore accumulato.`;
+  if(s.shiv>10)return `Perdi più calore di quanto ne produci: i brividi aggiungono ${f(s.shiv*s.A,0)} W.`;
+  if(s.feel<-.5)return `La pelle è sotto i 33,7 °C di riferimento e i vasi si stringono per trattenere calore.`;
+  if(e.met>3&&s.feel>.5)return `I muscoli producono ${f(s.M*s.A,0)} W, e il corpo suda per smaltirli.`;
+  if(s.feel>.5)return s.net*s.A>15?`Stai accumulando ${f(s.net*s.A,0)} W che non riesci a cedere all'ambiente.`:`Pelle e nucleo sono sopra il riferimento: stai ancora smaltendo calore.`;
+  return `Cedi all'ambiente circa il calore che produci, e la pelle è vicina a 33,7 °C.`}
+const rows=(id,a,max)=>$(id).innerHTML=a.map(([n,v,t])=>{const p=clamp(Math.abs(v)/max,0,1)*50;return `<div class="flow"><p><span>${n}</span><b>${t}</b></p><div class="bar"><i style="width:${p}%;${v>0?'left:50%;background:var(--hot)':'right:50%;background:var(--cold)'}"></i></div></div>`}).join('');
+function draw(){
+  if(s.A==null)step(s,e,.001);
+  $('stage').style.background=tint(s.feel);$('feel').textContent=word(s.feel);const y=why();if($('why').textContent!==y)$('why').textContent=y;
+  const W=x=>(x>0?'+':'')+f(x,0)+' W';
+  $('tsk').textContent=f(s.tsk)+' °C';$('tcr').textContent=f(s.tcr,2)+' °C';$('net').textContent=W(s.net*s.A);
+  $('skin').style.color=s.tsk<33.7?mix([232,178,146],[132,140,190],clamp((33.7-s.tsk)/10,0,1)):mix([232,178,146],[206,58,40],clamp((s.tsk-33.7)/3.5,0,1));
+  const cc=s.tcr<36.8?mix([176,40,48],[70,70,160],clamp((36.8-s.tcr)/1.5,0,1)):mix([176,40,48],[110,0,20],clamp((s.tcr-36.8)/2,0,1));$('core').style.fill=$('brain').style.fill=cc;
+  $('cloth').setAttribute('opacity',e.water?0:clamp(e.clo*.55,0,.8));
+  const n=e.water===1?26:s.film>0?14:Math.round(clamp(s.sw/18,0,20));
+  $('drops').innerHTML=Array.from({length:n},(_,i)=>{const x=30+(i*61)%142,y=30+(i*97)%330;return `<path d="M${x} ${y}q-6 9 0 12q6-3 0-12z"/>`}).join('');
+  $('sea').setAttribute('opacity',e.water===2?.45:0);$('sea').setAttribute('d','M0 92q25-12 50 0t50 0t50 0t50 0V400H0Z');
+  const a=[['Metabolismo',s.M+s.shiv],['Aria (convezione)',-s.conv],['Irraggiamento',-s.rad],['Evaporazione',-s.evap],['Respiro',-s.res],['Acqua',-s.wat]].map(([n,v])=>[n,v*s.A,W(v*s.A)]);
+  rows('flows',a,Math.max(150,...a.map(x=>Math.abs(x[1]))));
+  $('react').innerHTML=[['Sangue verso la pelle',s.bf/90,f(s.bf/6.3)+'× il normale'],['Sudorazione',s.sw/500,f(s.sw*s.A/1000,2)+' l/h'],['Brividi',s.shiv/200,f(s.shiv*s.A,0)+' W'],['Pelle bagnata',s.w,f(s.w*100,0)+'%']].map(([n,p,t])=>`<div class="flow"><p><span>${n}</span><b>${t}</b></p><div class="bar" style="background:var(--line)"><i style="left:0;width:${clamp(p,0,1)*100}%;background:var(--fg)"></i></div></div>`).join('');
+  chart()}
+function chart(){
+  const g=$('chart'),w=g.clientWidth,L=34,R=w-62,T=26,B=236;if(!w||H.length<2)return void(g.innerHTML='');
+  const t1=H[H.length-1][0],t0=H[0][0],X=t=>L+(t-t0)/Math.max(300,t1-t0)*(R-L);
+  const v=H.flatMap(h=>[h[1],h[2]]),lo=Math.floor(Math.min(32,...v)),hi=Math.ceil(Math.max(38,...v)),Y=c=>B-(c-lo)/(hi-lo)*(B-T);
+  let o='';const q=hi-lo>12?4:2;for(let c=Math.ceil(lo/q)*q;c<=hi;c+=q)o+=`<path d="M${L} ${Y(c)}H${R}" stroke="var(--line)"/><text x="0" y="${Y(c)+4}">${c}°</text>`;
+  let px=-99;for(const [t,n] of marks){if(t<t0)continue;const x=X(t);o+=`<path d="M${x} ${T-6}V${B+30}" stroke="var(--muted)" stroke-dasharray="3 4"/>`;if(x-px>n.length*6.6+6&&x+n.length*6.6<w){o+=`<text x="${x+3}" y="13">${n}</text>`;px=x+n.length*3}}
+  const line=(i,c)=>`<path fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" d="M${H.map(h=>X(h[0]).toFixed(1)+' '+Y(h[i]).toFixed(1)).join('L')}"/>`;
+  o+=line(1,'var(--hot)')+line(2,'var(--fg)');const z=H[H.length-1];let a=Y(z[1])+4,b=Y(z[2])+4;if(Math.abs(a-b)<16){const m=(a+b)/2,k=a>b?8:-8;a=m+k;b=m-k}
+  o+=`<text x="${X(t1)+6}" y="${a}" style="fill:var(--hot)">Pelle</text><text x="${X(t1)+6}" y="${b}" style="fill:var(--fg)">Nucleo</text>`;
+  for(let i=1;i<H.length;i++){const x=X(H[i-1][0]);o+=`<rect x="${x.toFixed(1)}" y="${B+10}" width="${(X(H[i][0])-x+.6).toFixed(1)}" height="20" fill="${tint(H[i][3])}"/>`}
+  const st=(t1-t0)>3600?1200:(t1-t0)>1500?600:300;for(let t=Math.ceil(t0/st)*st;t<=t1;t+=st)o+=`<text x="${X(t)}" y="${B+50}" text-anchor="middle">${t/60} min</text>`;
+  g.innerHTML=o}
+const touched=()=>{env='';save();for(const b of $('stories').children)b.setAttribute('aria-pressed',false);sync();draw()};
+for(const [k] of C)$(k).addEventListener('input',x=>{e[k]=+x.target.value;touched()});
+$('water').addEventListener('change',x=>{e.water=+x.target.value;marks.push([s.t,e.water?'Acqua':'Fuori']);touched()});
+for(const k of ['kg','cm'])$(k).addEventListener('change',x=>{e[k]=clamp(+x.target.value||DEF[k],+x.target.min,+x.target.max);touched()});
+$('envs').addEventListener('click',x=>{const k=x.target.dataset.k;if(k){setEnv(k);save();sync();draw()}});
+$('stories').addEventListener('click',x=>{const k=x.target.dataset.k;if(k)story(k)});
+$('play').onclick=()=>{on=!on;$('play').textContent=on?'Pausa':'Avvia'};
+$('jump').onclick=()=>{run(600);draw()};$('reset').onclick=()=>{clear();setEnv('Casa');touched()};
+$('dry').onclick=()=>{s.film=0;draw()};$('wet').onclick=()=>{s.film=60;draw()};
+let seen=0;const tick=n=>{if(on&&!out&&!document.hidden){acc+=Math.min(.25,(n-last)/1000)*+$('speed').value;const k=Math.floor(acc);acc-=k;if(k)run(k);if(n-seen>200){seen=n;draw()}}last=n;requestAnimationFrame(tick)};
+// valori salvati o arrivati da un link: si parte da quelli, altrimenti dalla sequenza di esempio
+if(Panda.diff(safe(e),DEF)){marks.push([0,'Valori salvati']);sync();draw()}else story('Doccia, poi asciugamano');
+const ro=new ResizeObserver(chart);ro.observe($('chart'));requestAnimationFrame(n=>{last=n;tick(n)});
+}
+</script>
+</body>
+</html>
