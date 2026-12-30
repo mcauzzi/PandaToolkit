@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ricette · PandaToolkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍳</text></svg>">
+<link rel="stylesheet" href="../assets/panda.css">
+<script src="../assets/panda.js"></script>
+<script src="./ricette.js"></script>
+<style>
+/* Layout: elenco a schede, poi la ricetta con ingredienti a sinistra (sticky) e passi a destra; una colonna su telefono.
+   Le ricette stanno in ricette.js; colori, font e controlli comuni in ../assets/panda.css */
+:root{--wrap:980px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+a.card{gap:6px;color:inherit;text-decoration:none}
+a.card:hover,a.card:focus-visible{border-color:var(--accent);outline:none}
+a.card .t{font-family:var(--f-display);font-weight:700;font-size:17px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.side{position:sticky;top:16px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+.serv{display:flex;align-items:center;gap:8px}
+.serv .inp{flex:0 1 150px}
+.sq{width:40px;height:40px;border:1px solid var(--ctl-line);background:var(--sunk);color:var(--fg);border-radius:8px;font-size:20px;line-height:1;cursor:pointer}
+.sq:focus-visible,.done:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ing td.n{white-space:nowrap;padding-right:14px;vertical-align:top;width:1%}
+#ing .grp td{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;padding-top:14px}
+#ing tr:last-child td{border-bottom:0}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.steps li:first-child{padding-top:0}.steps li:last-child{border-bottom:0;padding-bottom:0}
+.done{width:36px;height:36px;border-radius:50%;border:1px solid var(--ctl-line);background:var(--sunk);color:var(--fg);font:600 14px var(--f-num);cursor:pointer}
+.done[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.steps li.ok p{color:var(--muted)}
+.steps h3{margin:0;font:700 16px var(--f-display)}
+.steps p{margin:4px 0 0}
+.steps p b{font-weight:600;color:var(--accent)}
+.steps .chip{margin-top:10px;font-family:var(--f-num)}
+ul.txt{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" id="back" href="../">← PandaToolkit</a>
+  <header>
+    <h1 id="title" tabindex="-1" style="outline:none">Ricette</h1>
+    <p id="intro"></p>
+  </header>
+  <main id="view"></main>
+  <footer id="foot"></footer>
+</div>
+<script>
+const DEF = { r:"", n:Object.fromEntries(Object.entries(RICETTE).map(([k,r]) => [k, r.per])) };
+const KEY = "ricette-v1", MAX = 60;
+let S = Panda.load(KEY, DEF);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf = new Intl.NumberFormat("it-IT", {maximumFractionDigits:1});
+const clampN = v => Math.min(MAX, Math.max(1, Math.round(Number(v)) || 1));
+Object.keys(S.n).forEach(k => S.n[k] = clampN(S.n[k]));
+if(!Object.hasOwn(RICETTE, S.r)) S.r = "";
+const save = () => Panda.save(KEY, S);
+
+/* ---------- quantità ---------- */
+// cucchiai e pezzi in quarti, con le frazioni che si usano in cucina
+function quarters(v){
+  const q = Math.max(1, Math.round(v*4)), w = Math.floor(q/4), f = ["","¼","½","¾"][q%4];
+  return { txt:(w ? nf.format(w) : "") + (w && f ? " " : "") + f, one:q <= 4 };
+}
+function amount(v, u){
+  if(u === "g" || u === "ml") return `${nf.format(v < 10 ? Math.max(.5, Math.round(v*2)/2) : Math.round(v))} ${u}`;
+  if(u === "l") return `${nf.format(Math.max(.5, Math.round(v*2)/2))} l`;
+  const q = quarters(v);
+  if(Array.isArray(u)) return `${q.txt} ${u[q.one ? 0 : 1]}`;
+  const pl = {cucchiaio:"cucchiai", cucchiaino:"cucchiaini", pizzico:"pizzichi"};
+  return `${q.txt} ${q.one ? u : pl[u]}`;
+}
+
+/* ---------- timer: continuano anche cambiando ricetta, finché la pagina è aperta ---------- */
+const timers = {}, doneSteps = {};
+const clock = s => { const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = String(s%60).padStart(2,"0"); return h ? `${h}:${String(m).padStart(2,"0")}:${x}` : `${m}:${x}`; };
+function timerLabel(id, min){
+  const end = timers[id];
+  if(!end) return `▶ ${clock(Math.round(min*60))}`;
+  const left = Math.ceil((end - Date.now())/1000);
+  return left > 0 ? `⏳ ${clock(left)}` : "✓ Tempo scaduto";
+}
+const rung = new Set();
+setInterval(() => {
+  document.querySelectorAll("[data-timer]").forEach(b => { b.textContent = timerLabel(b.dataset.timer, +b.dataset.min); b.setAttribute("aria-pressed", !!timers[b.dataset.timer]); });
+  Object.entries(timers).forEach(([id,end]) => {
+    if(end > Date.now() || rung.has(id)) return;
+    rung.add(id);
+    const [k,i] = id.split(":"), p = RICETTE[k].passi[i];
+    $("alarm").textContent = `${RICETTE[k].nome}: tempo scaduto per "${p[0]}".`; $("alarm").hidden = false;
+    if(navigator.vibrate) navigator.vibrate([300,150,300]);
+  });
+}, 500);
+
+/* ---------- viste ---------- */
+function renderList(){
+  document.title = "Ricette · PandaToolkit";
+  $("back").textContent = "← PandaToolkit"; $("back").href = "../";
+  $("title").textContent = "Ricette";
+  $("intro").textContent = "Scegli una ricetta: le dosi si ricalcolano sulle porzioni e ogni attesa ha il suo timer.";
+  $("view").innerHTML = `<div class="list">` + Object.entries(RICETTE).map(([k,r]) => `
+    <a class="card" href="#${k}"><div class="t">${r.emoji} ${esc(r.nome)}</div><div class="hint">${esc(r.intro)}</div>
+    <div class="tags"><span class="tag">${esc(r.tipo)}</span><span class="tag">${esc(r.tempo)}</span></div></a>`).join("") + `</div>`;
+  $("foot").textContent = "";
+}
+function renderRecipe(k){
+  const r = RICETTE[k];
+  document.title = `${r.nome} · PandaToolkit`;
+  $("back").textContent = "← Tutte le ricette"; $("back").href = "#";
+  $("title").textContent = r.nome;
+  $("intro").textContent = r.intro;
+  $("view").innerHTML = `<div class="grid">
+    <div class="col side"><section class="card">
+      <h2>Ingredienti <small>${esc(r.tempo)}</small></h2>
+      <div class="serv"><button class="sq" type="button" id="less" aria-label="Meno">−</button>
+        <div class="inp"><input id="n" type="number" min="1" max="${MAX}" step="1" aria-label="${r.unita[1]}"><span>${r.unita[1]}</span></div>
+        <button class="sq" type="button" id="more" aria-label="Più">+</button></div>
+      <table id="ing"></table>
+    </section></div>
+    <div class="col">
+      <section class="card"><h2>Procedimento</h2><ol class="steps" id="steps"></ol></section>
+      ${r.note.length ? `<section class="card"><h2>Note</h2><ul class="txt">${r.note.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
+      ${r.dosi.length ? `<section class="card"><h2>Dosi riviste</h2><ul class="txt">${r.dosi.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
+    </div></div>`;
+  $("foot").textContent = "I tempi dei timer valgono per le dosi di partenza: con quantità molto diverse regolati su aspetto e temperatura.";
+  const set = v => { S.n[k] = clampN(v); $("n").value = S.n[k]; save(); quantities(k); };
+  $("n").value = S.n[k];
+  $("n").oninput = e => { if(e.target.value !== ""){ S.n[k] = clampN(e.target.value); save(); quantities(k); } };
+  $("n").onchange = e => set(e.target.value);
+  $("less").onclick = () => set(S.n[k]-1);
+  $("more").onclick = () => set(S.n[k]+1);
+  quantities(k);
+}
+function quantities(k){
+  const r = RICETTE[k], f = S.n[k]/r.per, q = {};
+  let grp = "", rows = "";
+  r.ing.forEach(([id,v,u,name,g]) => {
+    q[id] = amount(v*f, u);
+    if(g && g !== grp){ grp = g; rows += `<tr class="grp"><td colspan="2">${esc(g)}</td></tr>`; }
+    // i pezzi hanno il nome nell'unità: "2 | tuorli"
+    const cut = Array.isArray(u) ? quarters(v*f) : null;
+    rows += cut ? `<tr><td class="n">${cut.txt}</td><td>${esc(u[cut.one ? 0 : 1])}</td></tr>` : `<tr><td class="n">${q[id]}</td><td>${esc(name)}</td></tr>`;
+  });
+  $("ing").innerHTML = rows;
+  $("steps").innerHTML = r.passi.map(([t,txt,min],i) => {
+    const id = `${k}:${i}`, ok = !!doneSteps[id];
+    return `<li class="${ok ? "ok" : ""}"><button class="done" type="button" data-done="${id}" aria-pressed="${ok}" aria-label="Passo ${i+1} fatto">${i+1}</button>
+      <div><h3>${esc(t)}</h3><p>${esc(txt).replace(/\{(\w+)\}/g, (m,x) => `<b>${esc(q[x])}</b>`)}</p>
+      ${min ? `<button class="chip" type="button" data-timer="${id}" data-min="${min}" aria-pressed="${!!timers[id]}" aria-label="Timer ${esc(t)}">${timerLabel(id,min)}</button>` : ""}</div></li>`;
+  }).join("");
+}
+$("view").addEventListener("click", e => {
+  const d = e.target.closest("[data-done]"), t = e.target.closest("[data-timer]");
+  if(d){
+    const id = d.dataset.done; doneSteps[id] = !doneSteps[id];
+    d.setAttribute("aria-pressed", doneSteps[id]); d.closest("li").classList.toggle("ok", doneSteps[id]);
+  }
+  if(t){
+    const id = t.dataset.timer;
+    if(timers[id]){ delete timers[id]; $("alarm").hidden = true; } else timers[id] = Date.now() + t.dataset.min*60000;
+    rung.delete(id);
+    t.textContent = timerLabel(id, +t.dataset.min); t.setAttribute("aria-pressed", !!timers[id]);
+  }
+});
+
+/* ---------- navigazione: #carbonara apre la ricetta, Indietro torna all'elenco ---------- */
+function route(focus){
+  const h = decodeURIComponent(location.hash.slice(1));
+  if(!Panda.shared) S.r = Object.hasOwn(RICETTE, h) ? h : "";
+  S.r ? renderRecipe(S.r) : renderList();
+  if(focus){ scrollTo(0,0); $("title").focus({preventScroll:true}); }
+}
+addEventListener("hashchange", () => route(true));
+const alarm = document.createElement("div");
+alarm.id = "alarm"; alarm.className = "warn"; alarm.hidden = true; alarm.setAttribute("role", "alert");
+$("view").before(alarm);
+route(false);
+// il link porta la ricetta aperta e le sue porzioni, non quelle delle altre
+Panda.share(() => ({ r:S.r, n:S.r ? {...DEF.n, [S.r]:S.n[S.r]} : DEF.n }), DEF);
+</script>
+</body>
+</html>

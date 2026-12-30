@@ -12,7 +12,7 @@
   {
     "slug": "sushi",
     "name": "Sushi fatto in casa",
-    "description": "Pianificatore per sushi in casa: pezzi per persona, mix di hosomaki, uramaki, nigiri e temaki, riso crudo e acqua, sushi-zu, lista della spesa con nori e pesce abbattuto, e programma fino a tavola.",
+    "description": "Pianificatore per sushi in casa: pezzi per persona o tazze di riso, mix di hosomaki, uramaki, nigiri e temaki, riso crudo e acqua, sushi-zu, lista della spesa con nori e pesce abbattuto, e programma fino a tavola.",
     "tags": [
       "cucina",
       "giappone"
@@ -63,5 +63,15 @@
       "simulatore"
     ],
     "emoji": "🌡️"
+  },
+  {
+    "slug": "ricette",
+    "name": "Ricette",
+    "description": "Carbonara, amatriciana, gricia, onigiri, bun da hamburger, pandoro e cioccolata calda: dosi che si ricalcolano sulle porzioni, passi da spuntare e timer.",
+    "tags": [
+      "cucina",
+      "ricette"
+    ],
+    "emoji": "🍳"
   }
 ]
