@@ -52,5 +52,16 @@
       "homelab"
     ],
     "emoji": "📡"
+  },
+  {
+    "slug": "percezione-termica",
+    "name": "Percezione termica",
+    "description": "Simulatore di comfort termico: aria, umidità, vento, sole, vestiti, attività e acqua, con pelle, nucleo, flussi di calore e sensazione nel tempo, e sequenze pronte come doccia, sauna e corsa.",
+    "tags": [
+      "casa",
+      "comfort",
+      "simulatore"
+    ],
+    "emoji": "🌡️"
   }
 ]
